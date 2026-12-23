@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Validation Blueprint for UserProgress
+    function isValidUserProgress(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'lang',
+        'xp',
+        'gems',
+        'streak',
+        'hearts',
+        'completedLessons',
+        'discoveredCards',
+        'correctQuizCount',
+        'totalFocusedSeconds',
+        'ownedShopItems',
+        'equippedShop',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'lang',
+        'xp',
+        'gems',
+        'streak',
+        'hearts',
+        'completedLessons',
+        'discoveredCards',
+        'correctQuizCount',
+        'totalFocusedSeconds',
+        'ownedShopItems',
+        'equippedShop',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string
+      && data.uid == request.auth.uid
+      && data.uid == userId
+      && isValidId(data.uid)
+      && data.displayName is string
+      && data.displayName.size() > 0
+      && data.displayName.size() <= 120
+      && data.lang is string
+      && (data.lang == 'vi' || data.lang == 'en')
+      && data.xp is int
+      && data.xp >= 0
+      && data.xp <= 10000000
+      && data.gems is int
+      && data.gems >= 0
+      && data.gems <= 10000000
+      && data.streak is int
+      && data.streak >= 1
+      && data.streak <= 100000
+      && data.hearts is int
+      && data.hearts >= 0
+      && data.hearts <= 5
+      && data.completedLessons is list
+      && data.completedLessons.size() <= 32
+      && (data.completedLessons.size() == 0 || (data.completedLessons[0] is string && data.completedLessons[0].size() <= 32))
+      && data.discoveredCards is list
+      && data.discoveredCards.size() <= 128
+      && (data.discoveredCards.size() == 0 || (data.discoveredCards[0] is string && data.discoveredCards[0].size() <= 64))
+      && data.correctQuizCount is int
+      && data.correctQuizCount >= 0
+      && data.correctQuizCount <= 1000000
+      && data.totalFocusedSeconds is int
+      && data.totalFocusedSeconds >= 0
+      && data.totalFocusedSeconds <= 100000000
+      && data.ownedShopItems is list
+      && data.ownedShopItems.size() <= 64
+      && (data.ownedShopItems.size() == 0 || (data.ownedShopItems[0] is string && data.ownedShopItems[0].size() <= 32))
+      && data.equippedShop is map
+      && data.equippedShop.keys().hasAll(['suit', 'trail', 'hat', 'pet', 'planetRing', 'planetAura', 'planetMoon'])
+      && data.equippedShop.keys().hasOnly(['suit', 'trail', 'hat', 'pet', 'planetRing', 'planetAura', 'planetMoon'])
+      && data.equippedShop.suit is string && data.equippedShop.suit.size() <= 32
+      && data.equippedShop.trail is string && data.equippedShop.trail.size() <= 32
+      && data.equippedShop.hat is string && data.equippedShop.hat.size() <= 32
+      && data.equippedShop.pet is string && data.equippedShop.pet.size() <= 32
+      && data.equippedShop.planetRing is string && data.equippedShop.planetRing.size() <= 32
+      && data.equippedShop.planetAura is string && data.equippedShop.planetAura.size() <= 32
+      && data.equippedShop.planetMoon is string && data.equippedShop.planetMoon.size() <= 32
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isSyncProgressAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'displayName',
+        'lang',
+        'xp',
+        'gems',
+        'streak',
+        'hearts',
+        'completedLessons',
+        'discoveredCards',
+        'correctQuizCount',
+        'totalFocusedSeconds',
+        'ownedShopItems',
+        'equippedShop',
+        'updatedAt'
+      ]);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProgress(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProgress(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isSyncProgressAction();
+      allow delete: if false;
+    }
+  }
+}

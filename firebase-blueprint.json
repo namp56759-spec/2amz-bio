@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Stores a student's Grade 12 Biology learning progress, XP, streak, completed lessons, discovered simulation cards, quiz score, and Pomodoro focus seconds.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name shown in the learner's profile."
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["vi", "en"],
+          "description": "Preferred UI language."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Total earned experience points (>= 0)."
+        },
+        "gems": {
+          "type": "integer",
+          "description": "Total earned reward gems (>= 0)."
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Current daily streak count (>= 1)."
+        },
+        "hearts": {
+          "type": "integer",
+          "description": "Remaining quiz hearts (0 to 5)."
+        },
+        "completedLessons": {
+          "type": "array",
+          "description": "Bounded list of completed lesson IDs (max 32)."
+        },
+        "discoveredCards": {
+          "type": "array",
+          "description": "Bounded list of inspected simulation card IDs (max 128)."
+        },
+        "correctQuizCount": {
+          "type": "integer",
+          "description": "Cumulative count of correct quiz answers (>= 0)."
+        },
+        "totalFocusedSeconds": {
+          "type": "integer",
+          "description": "Cumulative Pomodoro focus time in seconds (>= 0)."
+        },
+        "ownedShopItems": {
+          "type": "array",
+          "description": "Bounded list of purchased Shop cosmetic item IDs (max 64)."
+        },
+        "equippedShop": {
+          "type": "object",
+          "description": "Map of equipped cosmetic item IDs across 7 slots (suit, trail, hat, pet, planetRing, planetAura, planetMoon)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account progress record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest progress update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "lang",
+        "xp",
+        "gems",
+        "streak",
+        "hearts",
+        "completedLessons",
+        "discoveredCards",
+        "correctQuizCount",
+        "totalFocusedSeconds",
+        "ownedShopItems",
+        "equippedShop",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProgress"
+      },
+      "description": "Private per-user learning progress document strictly owned by userId."
+    }
+  }
+}
